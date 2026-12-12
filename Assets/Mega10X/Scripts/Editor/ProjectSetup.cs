@@ -17,6 +17,7 @@ namespace Mega10X.EditorTools
     /// lobby-card prefab. Also the batch entry points for command-line builds:
     ///   Unity -batchmode -quit -projectPath . -executeMethod Mega10X.EditorTools.ProjectSetup.SetupBatch
     ///   Unity -batchmode -quit -projectPath . -executeMethod Mega10X.EditorTools.ProjectSetup.BuildWindowsBatch
+    ///   Unity -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod Mega10X.EditorTools.ProjectSetup.BuildWebGLBatch
     /// </summary>
     [InitializeOnLoad]
     public static class ProjectSetup
@@ -27,6 +28,8 @@ namespace Mega10X.EditorTools
         private const string AtlasFolder = "Assets/Mega10X/Atlases";
         private const string PrefabPath = "Assets/Mega10X/Prefabs/LobbyCard.prefab";
         public const string WindowsBuildPath = "Builds/Windows/Mega10XPay.exe";
+        /// <summary>Committed to git: Vercel can't run Unity, so it serves this folder as it is (see vercel.json).</summary>
+        public const string WebGLBuildPath = "WebBuild";
 
         static ProjectSetup()
         {
@@ -198,6 +201,40 @@ namespace Mega10X.EditorTools
         public static void BuildWindowsBatch()
         {
             RunBatch(BuildWindows);
+        }
+
+        [MenuItem("Mega 10X Pay/Build WebGL (Vercel)")]
+        public static void BuildWebGL()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+                throw new Exception("Web Build Support is not installed. Add it to this editor in Unity Hub.");
+            Setup();
+            PlayerSettings.WebGL.template = "PROJECT:Mega10X";
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            // The loader can unpack the files itself, so the build also runs on hosts without the
+            // Content-Encoding headers that vercel.json sets.
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.nameFilesAsHashes = true;
+            PlayerSettings.WebGL.dataCaching = true;
+
+            // Hashed names change with every build, so clear out the previous one.
+            if (Directory.Exists(WebGLBuildPath)) Directory.Delete(WebGLBuildPath, true);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = WebGLBuildPath,
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None,
+            });
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new Exception("Build failed: " + report.summary.result + " (" + report.summary.totalErrors + " errors)");
+            AssetDatabase.SaveAssets();
+            Debug.Log("Mega 10X Pay: built " + WebGLBuildPath + " (" + (report.summary.totalSize / (1024 * 1024)) + " MB)");
+        }
+
+        public static void BuildWebGLBatch()
+        {
+            RunBatch(BuildWebGL);
         }
 
         private static void RunBatch(Action action)

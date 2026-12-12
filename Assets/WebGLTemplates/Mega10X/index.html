@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <link rel="icon" href="data:,">
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; outline: none; touch-action: none; }
+      #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fcd34d; font: 16px Arial, sans-serif; text-align: center; pointer-events: none; }
+      #track { width: min(60vw, 320px); height: 8px; border-radius: 4px; background: #262626; overflow: hidden; }
+      #bar { width: 0; height: 100%; background: #fbbf24; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading"><div id="track"><div id="bar"></div></div></div>
+    <script>
+      var loading = document.getElementById("loading");
+      function fail(message) {
+        loading.textContent = "The game could not be loaded. Please refresh the page.";
+        loading.style.display = "flex";
+        console.error(message);
+      }
+      var script = document.createElement("script");
+      script.src = "Build/{{{ LOADER_FILENAME }}}";
+      script.onerror = function () { fail("Could not download " + script.src); };
+      script.onload = function () {
+        createUnityInstance(document.getElementById("unity-canvas"), {
+          dataUrl: "Build/{{{ DATA_FILENAME }}}",
+          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+          // Phones report ratios of 3+, which only costs memory here.
+          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+        }, function (progress) {
+          document.getElementById("bar").style.width = 100 * progress + "%";
+        }).then(function () {
+          loading.style.display = "none";
+        }).catch(fail);
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>

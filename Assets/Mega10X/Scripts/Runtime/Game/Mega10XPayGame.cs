@@ -669,8 +669,12 @@ namespace Mega10X
 
         private static int FullRate()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return -1; // the browser's own frame timing; a fixed rate uses timers and stutters
+#else
             double hz = Screen.currentResolution.refreshRateRatio.value;
             return hz > 1 ? Mathf.RoundToInt((float)hz) : 60;
+#endif
         }
 
         private void UpdateBalanceText()
